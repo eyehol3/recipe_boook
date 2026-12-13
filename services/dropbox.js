@@ -86,13 +86,19 @@ async function rpc(endpoint, body) {
  * List .md files in the notes folder.
  */
 export async function dbxListFiles() {
-  const data = await rpc('/files/list_folder', {
+  let data = await rpc('/files/list_folder', {
     path: config.dropboxNotesPath,
     limit: 100,
   })
 
-  return data.entries
+  const entries = [...data.entries]
+  while (data.has_more) {
+    data = await rpc('/files/list_folder/continue', { cursor: data.cursor })
+    entries.push(...data.entries)
+  }
+  return entries
     .filter(e => e['.tag'] === 'file' && e.name.endsWith('.md'))
+    .sort((a, b) => Date.parse(b.server_modified) - Date.parse(a.server_modified) || a.name.localeCompare(b.name))
     .map(e => e.name)
 }
 
@@ -100,6 +106,11 @@ export async function dbxListFiles() {
  * Download a file's content as text.
  */
 export async function dbxReadFile(filename) {
+  return (await dbxReadFileSnapshot(filename)).content
+}
+
+/** Read content and its matching revision from the same response. */
+export async function dbxReadFileSnapshot(filename) {
   const token = await getToken()
   const path = `${config.dropboxNotesPath}/${filename}`
 
@@ -113,17 +124,23 @@ export async function dbxReadFile(filename) {
 
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(`Dropbox download "${filename}" failed (${res.status}): ${text}`)
+    const error = new Error(`Dropbox download "${filename}" failed (${res.status}): ${text}`)
+    if (res.status === 409) {
+      try {
+        const detail = JSON.parse(text).error
+        error.notFound = detail?.['.tag'] === 'path' && detail.path?.['.tag'] === 'not_found'
+      } catch (_) { /* Preserve the original API error. */ }
+    }
+    throw error
   }
 
-  return res.text()
+  const metadata = JSON.parse(res.headers.get('Dropbox-API-Result'))
+  if (!metadata?.rev) throw new Error('Dropbox download returned no file revision. Save refused.')
+  return { content: await res.text(), revision: metadata.rev }
 }
 
-/**
- * Upload content to a file (overwrite mode).
- * Used for append: download → append → upload.
- */
-async function dbxUpload(filename, content) {
+/** Upload only if the revision still matches, or create without replacing a file. */
+async function dbxUpload(filename, content, revision) {
   const token = await getToken()
   const path = `${config.dropboxNotesPath}/${filename}`
 
@@ -133,7 +150,9 @@ async function dbxUpload(filename, content) {
       Authorization: `Bearer ${token}`,
       'Dropbox-API-Arg': asciiJson({
         path,
-        mode: 'overwrite',
+        mode: revision ? { '.tag': 'update', update: revision } : 'add',
+        autorename: false,
+        strict_conflict: true,
         mute: true,
       }),
       'Content-Type': 'application/octet-stream',
@@ -143,17 +162,25 @@ async function dbxUpload(filename, content) {
 
   if (!res.ok) {
     const text = await res.text()
+    if (res.status === 409) {
+      throw new Error(`Dropbox save conflict for "${filename}". Refresh the file and try again. No file was overwritten. (${text})`)
+    }
     throw new Error(`Dropbox upload "${filename}" failed (${res.status}): ${text}`)
   }
 
   return res.json()
 }
 
-/**
- * Write full content to a file (overwrite).
- */
-export async function dbxWriteFile(filename, content) {
-  await dbxUpload(filename, content)
+/** Write full content with a revision precondition. */
+export async function dbxWriteFile(filename, content, { revision } = {}) {
+  if (revision === undefined) {
+    try {
+      revision = (await dbxReadFileSnapshot(filename)).revision
+    } catch (err) {
+      if (!err.notFound) throw err
+    }
+  }
+  await dbxUpload(filename, content, revision)
 }
 
 /**
@@ -161,15 +188,17 @@ export async function dbxWriteFile(filename, content) {
  */
 export async function dbxAppendFile(filename, text) {
   let existing = ''
+  let revision
   try {
-    existing = await dbxReadFile(filename)
+    const snapshot = await dbxReadFileSnapshot(filename)
+    existing = snapshot.content
+    revision = snapshot.revision
   } catch (err) {
-    // file might not exist yet — start fresh
-    if (!err.message.includes('not_found')) throw err
+    if (!err.notFound) throw err
   }
 
   const prefix = existing.length > 0 && !existing.endsWith('\n') ? '\n\n' : '\n'
   const updated = existing + prefix + text + '\n'
 
-  await dbxUpload(filename, updated)
+  await dbxUpload(filename, updated, revision)
 }

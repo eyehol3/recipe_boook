@@ -10,7 +10,7 @@ const required = (name) => {
 export const config = {
   telegramToken: required('TELEGRAM_BOT_TOKEN'),
   allowedChatId: Number(required('ALLOWED_CHAT_ID')),
-  openrouterApiKey: required('OPENROUTER_API_KEY'),
+  openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
   openrouterModel: process.env.OPENROUTER_MODEL || 'google/gemini-3-flash-preview',
   retrievalModel: process.env.RETRIEVAL_MODEL || 'google/gemini-3-flash-preview',
   togetherApiKey: process.env.TOGETHER_API_KEY || '',

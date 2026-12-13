@@ -1,0 +1,16 @@
+# Recipe Book
+
+Personal Telegram notes bot. Send text or voice to preview a note in the most recently modified Markdown file.
+
+- **Save**, **Change file**, or **Cancel**. Auto-saves after 20 seconds or before the next valid note.
+- Reply to a pending preview to revise it.
+- `:append` on the first line continues the last saved note without a new timestamp.
+- `:date YYYY-MM-DD HH:mm` on the first line sets a custom date. Optional seconds supported. Default timezone is Europe/Kyiv.
+- `/random [1–10]` chooses a file and returns random notes, default 3.
+- `/list` shows files, newest first.
+- `/ask <question>` or `?<question>` searches notes with AI.
+- `/help` shows usage.
+
+Configure `.env` using `.env.example`, then run `npm install` and `npm start`. Dropbox is optional, otherwise storage uses `NOTES_DIR`. Voice requires Together AI. Search requires OpenRouter and sends note content to it.
+
+Dropbox saves reject conflicting edits and retain pending text. Refresh before retrying. Run `npm test` for offline tests.

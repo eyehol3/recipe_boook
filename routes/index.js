@@ -1,5 +1,7 @@
 import {
   handleStart,
+  handleRandom,
+  handleRandomSelect,
   handleHelp,
   handleList,
   handleCapture,
@@ -20,8 +22,10 @@ export const registerRoutes = (bot) => {
   bot.command('help', handleHelp)
   bot.command('list', handleList)
   bot.command('ask', handleAsk)
+  bot.command('random', handleRandom)
 
   // inline button callbacks
+  bot.action(/^random:([1-9]|10):(\d+)$/, handleRandomSelect)
   bot.action('note:confirm', handleConfirm)
   bot.action('note:cancel', handleCancel)
   bot.action('note:refile', handleRefile)

@@ -1,6 +1,7 @@
 export { handleStart } from './start.js'
 export { handleHelp } from './help.js'
 export { handleList } from './list.js'
+export { handleRandom, handleRandomSelect } from './random.js'
 export { handleCapture, handleVoice } from './capture.js'
 export { handleAsk, handleQuestionMark } from './retrieve.js'
 export { handleConfirm, handleCancel, handleRefile, handleRefileSelect, handleLangPicker, handleLangSelect } from './callbacks.js'

@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile, appendFile, stat, open } from 'fs/promises'
 import { join } from 'path'
 import { config } from '../config.js'
-import { dbxListFiles, dbxReadFile, dbxAppendFile, dbxWriteFile } from './dropbox.js'
+import { dbxListFiles, dbxReadFile, dbxAppendFile, dbxWriteFile, dbxReadFileSnapshot } from './dropbox.js'
 
 const useDropbox = Boolean(config.dropboxRefreshToken)
 
@@ -11,7 +11,13 @@ export async function listNotes() {
   if (useDropbox) return dbxListFiles()
 
   const files = await readdir(config.notesDir)
-  return files.filter(f => f.endsWith('.md'))
+  const entries = await Promise.all(files.filter(f => f.endsWith('.md')).map(async filename => {
+    const info = await stat(join(config.notesDir, filename))
+    return { filename, modified: info.mtimeMs, isFile: info.isFile() }
+  }))
+  return entries.filter(e => e.isFile)
+    .sort((a, b) => b.modified - a.modified || a.filename.localeCompare(b.filename))
+    .map(e => e.filename)
 }
 
 export async function readNote(filename, { tail } = {}) {
@@ -59,8 +65,13 @@ export async function appendNote(filename, content) {
   await appendFile(filePath, `${prefix}${content}\n`, 'utf-8')
 }
 
-export async function writeNote(filename, fullContent) {
-  if (useDropbox) return dbxWriteFile(filename, fullContent)
+export async function readNoteSnapshot(filename) {
+  if (useDropbox) return dbxReadFileSnapshot(filename)
+  return { content: await readNote(filename) }
+}
+
+export async function writeNote(filename, fullContent, options) {
+  if (useDropbox) return dbxWriteFile(filename, fullContent, options)
 
   const filePath = join(config.notesDir, filename)
   if (!filePath.startsWith(config.notesDir)) throw new Error('Invalid filename')

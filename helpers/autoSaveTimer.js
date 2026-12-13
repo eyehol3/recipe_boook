@@ -1,90 +1,42 @@
-import { readNote, appendNote, writeNote } from '../services/notes.js'
+import { savePending, savedLabel } from '../services/pending-note.js'
 import { capture as log } from './logger.js'
 
 const timers = new Map()
-const AUTOSAVE_DELAY = 20_000 // 20 seconds
-const POLL_INTERVAL = 5_000   // check every 5s (Android throttles setTimeout)
+const AUTOSAVE_DELAY = 20_000
+const POLL_INTERVAL = 5_000
 
-/**
- * Schedule auto-save for a pending note after AUTOSAVE_DELAY.
- * Uses setInterval polling instead of setTimeout because Android aggressively
- * delays timers when the process is backgrounded (Termux).
- */
+/** Polling accommodates background timer throttling on Android/Termux. */
 export function scheduleAutoSave(chatId, { telegram, session }) {
   cancelAutoSave(chatId)
-
   const deadline = Date.now() + AUTOSAVE_DELAY
-  log.info({ chatId, delay: AUTOSAVE_DELAY }, 'Auto-save scheduled')
-
   const intervalId = setInterval(async () => {
-    if (Date.now() < deadline) return // not yet
-
-    clearInterval(intervalId)
-    timers.delete(chatId)
-
+    if (Date.now() < deadline) return
+    cancelAutoSave(chatId)
+    const pending = session.pendingNote
+    if (!pending) return
     try {
-      const pending = session.pendingNote
-      if (!pending) {
-        log.info({ chatId }, 'Auto-save fired but no pending note')
-        return
+      await savePending(session, pending)
+      const text = `⚡ ${savedLabel(pending)} ${pending.filename}.`
+      try {
+        await telegram.editMessageText(chatId, pending.previewMsgId, undefined, text,
+          { reply_markup: { inline_keyboard: [] } })
+      } catch (_) {
+        await telegram.sendMessage(chatId, text)
       }
-
-      log.info({ chatId, file: pending.filename, op: pending.operation }, 'Auto-save fired')
-
-      const op = pending.operation || 'append'
-
-      if (op === 'replace' || op === 'delete') {
-        const fullContent = await readNote(pending.filename)
-        if (!fullContent.includes(pending.oldContent)) {
-          try {
-            await telegram.sendMessage(chatId, `⚠️ Auto-save failed: content not found in ${pending.filename}.`)
-          } catch (_) { /* best effort */ }
-          session.pendingNote = null
-          return
-        }
-        const updated = op === 'delete'
-          ? fullContent.replace(pending.oldContent, '').replace(/\n{3,}/g, '\n\n').trim() + '\n'
-          : fullContent.replace(pending.oldContent, pending.content)
-        await writeNote(pending.filename, updated)
-      } else {
-        await appendNote(pending.filename, pending.content)
-      }
-
-      const label = op === 'delete' ? '⚡ Deleted from' : op === 'replace' ? '⚡ Updated in' : '⚡ Saved to'
-      if (pending.previewMsgId) {
-        try {
-          await telegram.editMessageText(
-            chatId, pending.previewMsgId, undefined,
-            `${label} ${pending.filename}.`,
-            { reply_markup: { inline_keyboard: [] } }
-          )
-        } catch (editErr) {
-          log.warn({ err: editErr, chatId }, 'Auto-save: editMessageText failed, sending fallback')
-          try {
-            await telegram.sendMessage(chatId, `${label} ${pending.filename}.`)
-          } catch (_) { /* best effort */ }
-        }
-      }
-      session.pendingNote = null
-      log.info({ chatId }, 'Auto-save completed')
     } catch (err) {
       log.error({ err, chatId }, 'Auto-save failed')
       try {
-        await telegram.sendMessage(chatId, `⚠️ Failed to auto-save note.`)
+        await telegram.sendMessage(chatId, `Could not auto-save. ${err.message} Your pending note is still available.`)
       } catch (_) { /* best effort */ }
     }
   }, POLL_INTERVAL)
-
   timers.set(chatId, intervalId)
 }
 
-/**
- * Cancel any pending auto-save timer for this chat.
- */
 export function cancelAutoSave(chatId) {
-  const existing = timers.get(chatId)
-  if (existing) {
-    clearInterval(existing)
+  const timer = timers.get(chatId)
+  if (timer) {
+    clearInterval(timer)
     timers.delete(chatId)
   }
 }
