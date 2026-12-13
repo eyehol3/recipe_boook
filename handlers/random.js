@@ -3,7 +3,7 @@ import { splitNotes, sampleNotes } from '../helpers/random-notes.js'
 
 export const handleRandom = async (ctx) => {
   const arg = ctx.message.text.replace(/^\/random(?:@\w+)?/, '').trim()
-  const count = arg ? Number(arg) : 3
+  const count = arg ? Number(arg) : 1
   if (!/^\d*$/.test(arg) || !Number.isInteger(count) || count < 1 || count > 10) {
     return ctx.reply('Use /random or /random 1–10, then choose a file.')
   }
