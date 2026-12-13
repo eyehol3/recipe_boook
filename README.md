@@ -6,7 +6,7 @@ Personal Telegram notes bot. Send text or voice to preview a note in the most re
 - Reply to a pending preview to revise it.
 - `:append` on the first line continues the last saved note without a new timestamp.
 - `YYYY-MM-DD HH:mm` on the first line sets that note's date. The `:date` prefix is also supported, and optional seconds are accepted. Default timezone is Europe/Kyiv.
-- `/random [1–10]` chooses a file and returns random notes, default 3.
+- `/random [1–10]` shows a file picker, then edits that message to show random notes with a **Reroll** button. Defaults to one note. Long results are truncated to fit one message.
 - `/list` shows files, newest first.
 - `/ask <question>` or `?<question>` searches notes with AI.
 - `/help` shows usage.

@@ -11,7 +11,7 @@ export const handleRandom = async (ctx) => {
   if (!files.length) return ctx.reply('No note files found.')
   // Use indices so long filenames cannot exceed Telegram callback-data limits.
   ctx.session.randomFiles = files
-  await ctx.reply(`Choose a file for ${count} random notes.`, {
+  await ctx.reply(`Choose a file for ${count === 1 ? 'a random note' : `${count} random notes`}.`, {
     reply_markup: { inline_keyboard: files.map((f, index) => [{
       text: f, callback_data: `random:${count}:${index}`,
     }]) },
@@ -23,11 +23,26 @@ export const handleRandomSelect = async (ctx) => {
   const filename = ctx.session.randomFiles?.[Number(ctx.match[2])]
   if (!filename || !(await listNotes()).includes(filename)) return ctx.answerCbQuery('File no longer available. Use /random again.')
   await ctx.answerCbQuery()
-  const notes = sampleNotes(splitNotes(await readNote(filename)), count)
-  if (!notes.length) return ctx.reply('This file has no notes.')
-  await ctx.reply(`${filename} — ${notes.length} random note${notes.length === 1 ? '' : 's'}`)
-  for (const note of notes) {
+  const allNotes = splitNotes(await readNote(filename))
+  const render = notes => {
+    const text = `${filename}\n\n${notes.join('\n\n') || 'This file has no notes.'}`
+    // Keep the interaction in one message within Telegram's text limit.
+    return text.length > 4000 ? `${text.slice(0, 3970).replace(/[\uD800-\uDBFF]$/, '')}\n\n[Note text truncated]` : text
+  }
+  const previousText = ctx.callbackQuery.message?.text
+  const candidates = count === 1 && allNotes.length > 1
+    ? allNotes.filter(note => render([note]) !== previousText)
+    : allNotes
+  const notes = sampleNotes(candidates.length ? candidates : allNotes, count)
+  try {
     // Plain text preserves note content without Telegram Markdown interpretation.
-    for (let offset = 0; offset < note.length; offset += 4000) await ctx.reply(note.slice(offset, offset + 4000))
+    await ctx.editMessageText(render(notes), {
+      reply_markup: { inline_keyboard: [[{
+        text: 'Reroll', callback_data: `random:${count}:${ctx.match[2]}`,
+      }]] },
+    })
+  } catch (err) {
+    // Rerolling a file with one note can produce the same message.
+    if (!err.description?.includes('message is not modified')) throw err
   }
 }

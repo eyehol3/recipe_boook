@@ -31,7 +31,7 @@ export function parseCapture(message, timestamp) {
     body = lines.join('\n')
   }
   if (!body.trim()) throw new Error('Add some note text.')
-  return { operation: 'append', body, content: `---\n${timestamp}\n${body}`, timestamp }
+  return { operation: 'append', body, content: `${timestamp}\n${body}`, timestamp }
 }
 
 export function buildPreview(pending) {

@@ -1,14 +1,21 @@
 import { randomInt } from 'node:crypto'
 
-/** A note begins at a horizontal rule followed by a timestamp. Keep internal rules intact. */
+/** A note begins at a timestamp. Strip legacy separators and keep internal rules intact. */
 export function splitNotes(content) {
   const lines = content.replace(/\r\n/g, '\n').split('\n')
   const starts = []
-  for (let i = 0; i < lines.length - 1; i++) {
-    if (/^---\s*$/.test(lines[i]) && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?\s*$/.test(lines[i + 1])) starts.push(i)
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?\s*$/.test(lines[i])) starts.push(i)
   }
   if (!starts.length) return content.trim() ? [content.trim()] : []
-  return starts.map((start, index) => lines.slice(start, starts[index + 1] ?? lines.length).join('\n').trim())
+  return starts.map((start, index) => {
+    let end = starts[index + 1] ?? lines.length
+    if (index + 1 < starts.length) {
+      while (end > start && !lines[end - 1].trim()) end--
+      if (/^---\s*$/.test(lines[end - 1])) end--
+    }
+    return lines.slice(start, end).join('\n').trim()
+  })
 }
 
 export function sampleNotes(notes, count) {
