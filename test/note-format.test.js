@@ -9,9 +9,11 @@ test('regular notes preserve text and use fixed structure', () => {
 test('message timestamp uses Europe/Kyiv', () => {
   assert.equal(messageTimestamp(Date.parse('2026-12-13T10:26:00Z') / 1000), '2026-12-13 12:26')
 })
-test('date accepts exact minute or second precision', () => {
-  assert.equal(parseCapture(':date 2026-12-13 12:26\nhello', 'unused').content, '---\n2026-12-13 12:26\nhello')
-  assert.equal(parseCapture(':date 2024-02-29 23:59:59\nhello', 'unused').timestamp, '2024-02-29 23:59:59')
+test('date accepts exact minute or second precision with or without the flag', () => {
+  for (const prefix of ['', ':date ']) {
+    assert.equal(parseCapture(`${prefix}2026-12-13 12:26\nhello`, 'unused').content, '---\n2026-12-13 12:26\nhello')
+    assert.equal(parseCapture(`${prefix}2024-02-29 23:59:59\nhello`, 'unused').timestamp, '2024-02-29 23:59:59')
+  }
 })
 test('date rejects invalid and ambiguous dates', () => {
   for (const value of ['2026-02-29 12:26', '2026-04-31 12:26', '2026-12-13 24:00', 'tomorrow', '13/12/2026', '2026-12-13 12:26Z']) {

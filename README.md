@@ -5,7 +5,7 @@ Personal Telegram notes bot. Send text or voice to preview a note in the most re
 - **Save**, **Change file**, or **Cancel**. Auto-saves after 20 seconds or before the next valid note.
 - Reply to a pending preview to revise it.
 - `:append` on the first line continues the last saved note without a new timestamp.
-- `:date YYYY-MM-DD HH:mm` on the first line sets a custom date. Optional seconds supported. Default timezone is Europe/Kyiv.
+- `YYYY-MM-DD HH:mm` on the first line sets that note's date. The `:date` prefix is also supported, and optional seconds are accepted. Default timezone is Europe/Kyiv.
 - `/random [1–10]` chooses a file and returns random notes, default 3.
 - `/list` shows files, newest first.
 - `/ask <question>` or `?<question>` searches notes with AI.

@@ -1,4 +1,4 @@
-const DATE_HELP = 'Use :date YYYY-MM-DD HH:mm (optional :ss), followed by a newline and your note. Dates must be valid calendar dates. Relative dates and timezone suffixes are not supported.'
+const DATE_HELP = 'Use YYYY-MM-DD HH:mm (optional :ss), or :date followed by that date, then a newline and your note. Dates must be valid calendar dates. Relative dates and timezone suffixes are not supported.'
 
 export function messageTimestamp(unixTime) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -19,15 +19,15 @@ export function parseCapture(message, timestamp) {
     return { operation: 'continue', body, content: body, timestamp }
   }
   let body = text
-  if (/^:date(?:\s|$)/.test(first)) {
-    const match = first.match(/^:date (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$/)
+  if (/^:date(?:\s|$)/.test(first) || /^\d{4}-\d{2}-\d{2}(?:\s|$)/.test(first)) {
+    const match = first.match(/^(?::date )?(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$/)
     if (!match) throw new Error(DATE_HELP)
     const [, y, m, d, h, min, sec = '00'] = match
     const date = new Date(`${y}-${m}-${d}T${h}:${min}:${sec}Z`)
     if (Number(y) < 1 || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 19) !== `${y}-${m}-${d}T${h}:${min}:${sec}`) {
       throw new Error(DATE_HELP)
     }
-    timestamp = first.slice(6)
+    timestamp = `${y}-${m}-${d} ${h}:${min}${sec === '00' && !match[6] ? '' : `:${sec}`}`
     body = lines.join('\n')
   }
   if (!body.trim()) throw new Error('Add some note text.')
